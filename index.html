@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Masti Movie - Watch & Download</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    
+    <style>
+        .tab-active { border-bottom: 3px solid #e11d48; color: #e11d48; }
+        body { background-color: #0f172a; color: white; scroll-behavior: smooth; font-family: system-ui, -apple-system, sans-serif; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #e11d48; border-radius: 10px; }
+        .admin-tab-active { background-color: #e11d48 !important; color: white !important; }
+        .no-select { user-select: none; -webkit-user-select: none; }
+        input:focus, select:focus, textarea:focus { border-color: #e11d48 !important; outline: none; }
+    </style>
+</head>
+<body class="min-h-screen no-select">
+
+    <header class="bg-slate-900 shadow-2xl sticky top-0 z-50 border-b border-slate-800">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-3xl font-black text-rose-600 tracking-tighter uppercase italic">MASTI MOVIE</h1>
+            <nav class="flex gap-6">
+                <button onclick="switchTab('adult')" id="btn-adult" class="tab-active font-bold pb-1 text-sm transition-all uppercase">Adult Web Series</button>
+                <button onclick="switchTab('movie')" id="btn-movie" class="font-bold pb-1 text-slate-400 hover:text-rose-400 transition-all text-sm uppercase">Movies</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <div id="loader" class="text-center py-20 text-rose-500 font-black text-xl uppercase tracking-widest animate-pulse">Connecting Server...</div>
+        <div id="content-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+    </main>
+
+    <footer class="mt-20 border-t border-slate-800 py-10 bg-slate-900">
+        <div class="container mx-auto px-4 text-center">
+            <p class="text-slate-500 mb-4 text-sm">&copy; 2025 Masti Movie. All rights reserved.</p>
+            <button onclick="toggleAdminModal()" class="text-[10px] text-slate-700 font-bold uppercase tracking-widest">Admin Control</button>
+        </div>
+    </footer>
+
+    <!-- Admin Panel Modal -->
+    <div id="admin-modal" class="fixed inset-0 bg-black/95 hidden z-[60] flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-slate-800 p-8 rounded-2xl w-full max-w-md shadow-2xl border border-slate-700">
+            <div id="admin-auth" class="space-y-6">
+                <div class="text-center">
+                    <h2 class="text-2xl font-black text-rose-500 uppercase tracking-tighter">ADMIN ACCESS</h2>
+                    <p class="text-slate-400 text-xs mt-1 font-bold uppercase tracking-widest">Enter Secure Master Key</p>
+                </div>
+                <div id="auth-error" class="bg-red-500/10 border border-red-500/50 text-red-500 text-[10px] py-2 px-3 rounded text-center hidden font-black uppercase"></div>
+                <input type="password" id="admin-pass" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-600 p-4 rounded-xl text-white text-center text-xl tracking-widest">
+                <button id="login-btn" onclick="loginAdmin()" class="w-full bg-rose-600 py-4 rounded-xl font-black text-white hover:bg-rose-700 transition-all active:scale-95 shadow-lg shadow-rose-600/20 uppercase tracking-widest">Unlock Panel</button>
+                <button onclick="toggleAdminModal()" class="w-full text-slate-500 text-[10px] font-black hover:text-slate-300 transition-colors uppercase tracking-widest">Close</button>
+            </div>
+
+            <div id="admin-panel" class="hidden space-y-6">
+                <div class="flex flex-col gap-4">
+                    <div class="flex justify-between items-center border-b border-slate-700 pb-4">
+                        <h2 class="text-xl font-black text-rose-500 uppercase italic">UPLOAD CONTENT</h2>
+                        <button onclick="logoutAdmin()" class="text-slate-500 hover:text-rose-500 font-bold text-[10px] uppercase tracking-widest">Logout</button>
+                    </div>
+                    <div class="flex gap-2 p-1 bg-slate-900 rounded-lg">
+                        <button onclick="switchAdminView('upload')" id="view-upload-btn" class="flex-1 admin-tab-active py-2 rounded-md text-[10px] font-black uppercase tracking-widest transition-all">Add New</button>
+                        <button onclick="switchAdminView('manage')" id="view-manage-btn" class="flex-1 py-2 rounded-md text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-white transition-all">Manage All</button>
+                    </div>
+                </div>
+
+                <div id="admin-view-upload" class="space-y-4 overflow-y-auto max-h-[60vh] pr-2">
+                    <select id="up-category" class="w-full bg-slate-900 p-3 rounded-lg border border-slate-700 text-white text-sm">
+                        <option value="adult">Adult Web Series</option>
+                        <option value="movie">Movies</option>
+                    </select>
+                    <input type="text" id="up-title" placeholder="Content Title" class="w-full bg-slate-900 p-3 rounded-lg border border-slate-700 text-white text-sm">
+                    <textarea id="up-desc" placeholder="Storyline Description" class="w-full bg-slate-900 p-3 rounded-lg border border-slate-700 h-24 text-white text-sm resize-none"></textarea>
+                    <input type="text" id="up-img-url" placeholder="Poster Image URL" class="w-full bg-slate-900 p-3 rounded-lg border border-slate-700 text-white text-sm">
+                    <div class="text-[10px] text-slate-500 ml-1 italic uppercase">OR UPLOAD FILE</div>
+                    <input type="file" id="up-file" accept="image/*" class="w-full text-[10px] text-slate-400">
+                    <input type="text" id="up-watch" placeholder="Watch Stream Link" class="w-full bg-slate-900 p-3 rounded-lg border border-slate-700 text-white text-sm">
+                    <input type="text" id="up-down" placeholder="Download Direct Link" class="w-full bg-slate-900 p-3 rounded-lg border border-slate-700 text-white text-sm">
+                    <button id="upload-btn" onclick="handleUpload()" class="w-full bg-green-600 py-4 rounded-xl font-black text-white hover:bg-green-700 transition-all uppercase tracking-widest">Publish Now</button>
+                </div>
+
+                <div id="admin-view-manage" class="hidden space-y-2 overflow-y-auto max-h-[60vh] pr-2">
+                    <div id="manage-list" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyC3AL5-C52nSVaMTZGHeQFeoAN29lbh2yc",
+            authDomain: "asti-movies.firebaseapp.com",
+            projectId: "asti-movies",
+            storageBucket: "asti-movies.firebasestorage.app",
+            messagingSenderId: "351607662523",
+            appId: "1:351607662523:web:853e0f1e6d634ddde7869e"
+        };
+        
+        const appId = typeof __app_id !== 'undefined' ? __app_id : "c_fd891d7837090250_index.html-797"; 
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        let currentTab = 'adult';
+        let isAdmin = false;
+        let allItems = []; 
+        let snapshotUnsubscribe = null;
+        const MASTER_KEY = "42104018"; 
+
+        const collectionPath = `artifacts/${appId}/public/data/movies`;
+
+        window.toggleAdminModal = () => document.getElementById('admin-modal').classList.toggle('hidden');
+
+        window.loginAdmin = () => {
+            const passInput = document.getElementById('admin-pass');
+            if (passInput.value === MASTER_KEY) {
+                document.getElementById('admin-auth').classList.add('hidden');
+                document.getElementById('admin-panel').classList.remove('hidden');
+                isAdmin = true;
+                renderManageList();
+            } else {
+                const err = document.getElementById('auth-error');
+                err.innerText = `ACCESS DENIED`;
+                err.classList.remove('hidden');
+                passInput.value = '';
+            }
+        };
+
+        window.logoutAdmin = () => {
+            isAdmin = false;
+            document.getElementById('admin-auth').classList.remove('hidden');
+            document.getElementById('admin-panel').classList.add('hidden');
+            toggleAdminModal();
+        };
+
+        window.switchTab = (tab) => {
+            currentTab = tab;
+            document.getElementById('btn-movie').className = tab === 'movie' ? 'tab-active font-bold pb-1 text-sm uppercase' : 'font-bold pb-1 text-slate-500 hover:text-rose-400 transition-all text-sm uppercase';
+            document.getElementById('btn-adult').className = tab === 'adult' ? 'tab-active font-bold pb-1 text-sm uppercase' : 'font-bold pb-1 text-slate-500 hover:text-rose-400 transition-all text-sm uppercase';
+            renderGrid();
+        };
+
+        window.switchAdminView = (view) => {
+            const uView = document.getElementById('admin-view-upload');
+            const mView = document.getElementById('admin-view-manage');
+            const uBtn = document.getElementById('view-upload-btn');
+            const mBtn = document.getElementById('view-manage-btn');
+            if (view === 'upload') {
+                uView.classList.remove('hidden'); mView.classList.add('hidden');
+                uBtn.classList.add('admin-tab-active'); mBtn.classList.remove('admin-tab-active');
+            } else {
+                uView.classList.add('hidden'); mView.classList.remove('hidden');
+                mBtn.classList.add('admin-tab-active'); uBtn.classList.remove('admin-tab-active');
+                renderManageList();
+            }
+        };
+
+        // Boro image compress korar jonno function
+        const compressImage = (file) => {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const MAX_WIDTH = 800; // Resolution komano jate file size choto hoy
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > MAX_WIDTH) {
+                            height *= MAX_WIDTH / width;
+                            width = MAX_WIDTH;
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        
+                        // Quality 0.7 kore compression barano hoyeche
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+                        resolve(dataUrl);
+                    };
+                };
+            });
+        };
+
+        window.handleUpload = async () => {
+            if (!auth.currentUser) return alert("Signing in...");
+            const title = document.getElementById('up-title').value;
+            const fileInput = document.getElementById('up-file');
+            const urlInput = document.getElementById('up-img-url');
+            if (!title) return alert("Title required!");
+
+            const btn = document.getElementById('upload-btn');
+            btn.disabled = true; btn.innerText = "PUBLISHING...";
+
+            try {
+                let imgData = urlInput.value;
+                if (!imgData && fileInput.files[0]) {
+                    // Compress image before upload
+                    imgData = await compressImage(fileInput.files[0]);
+                }
+                
+                if (!imgData) throw new Error("Poster Image required!");
+
+                const payload = {
+                    category: document.getElementById('up-category').value,
+                    title: title,
+                    desc: document.getElementById('up-desc').value,
+                    img: imgData,
+                    watch: document.getElementById('up-watch').value || "#",
+                    down: document.getElementById('up-down').value || "#",
+                    timestamp: Date.now()
+                };
+                
+                await db.collection(collectionPath).add(payload);
+                
+                alert("SUCCESSFULLY PUBLISHED!");
+                ['up-title', 'up-desc', 'up-file', 'up-img-url', 'up-watch', 'up-down'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if(el) el.value = '';
+                });
+            } catch (e) { 
+                console.error(e);
+                if (e.message.includes('1048487 bytes')) {
+                    alert("Image size ekhono boro thakche. Please ekti choto resolution-er chobi try koro.");
+                } else {
+                    alert("ERROR: " + e.message); 
+                }
+            }
+            finally { btn.disabled = false; btn.innerText = "Publish Now"; }
+        };
+
+        window.deleteItem = async (id) => {
+            if (confirm("DELETE THIS CONTENT?")) {
+                try {
+                    await db.collection(collectionPath).doc(id).delete();
+                } catch(e) { alert("Delete failed: " + e.message); }
+            }
+        };
+
+        const renderGrid = () => {
+            const grid = document.getElementById('content-grid');
+            grid.innerHTML = '';
+            const items = allItems.filter(i => i.category === currentTab);
+            
+            if (items.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center py-20 opacity-20 font-black uppercase text-2xl tracking-widest">No Content Found</div>';
+                return;
+            }
+
+            items.forEach(item => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-800/40 rounded-2xl overflow-hidden border border-slate-700/50 group hover:border-rose-500 transition-all duration-500 shadow-lg";
+                const ratio = item.category === 'movie' ? 'aspect-[2/3]' : 'aspect-video';
+                div.innerHTML = `
+                    <div class="${ratio} bg-slate-900 overflow-hidden relative">
+                        <img src="${item.img}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" onerror="this.src='https://via.placeholder.com/400x600?text=Poster+Missing'">
+                    </div>
+                    <div class="p-4">
+                        <h3 class="font-black text-slate-100 truncate text-base uppercase tracking-tight">${item.title}</h3>
+                        <div class="grid grid-cols-2 gap-2 mt-4">
+                            <a href="${item.watch}" target="_blank" class="bg-rose-600 text-white py-2.5 rounded-xl text-center font-black text-[10px] uppercase tracking-widest hover:bg-rose-700 transition-all">Watch</a>
+                            <a href="${item.down}" target="_blank" class="bg-slate-700 text-slate-300 py-2.5 rounded-xl text-center font-black text-[10px] uppercase tracking-widest hover:bg-slate-600 transition-all">Download</a>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(div);
+            });
+        };
+
+        const renderManageList = () => {
+            const list = document.getElementById('manage-list');
+            list.innerHTML = '';
+            allItems.forEach(item => {
+                const row = document.createElement('div');
+                row.className = "flex items-center justify-between bg-slate-900 p-3 rounded-xl border border-slate-700/30";
+                row.innerHTML = `<span class="truncate font-bold text-slate-300 text-xs">${item.title}</span>
+                                <button onclick="deleteItem('${item.id}')" class="text-red-500 hover:bg-red-500/10 px-3 py-1 rounded-lg font-black text-[10px]">DEL</button>`;
+                list.appendChild(row);
+            });
+        };
+
+        const startSync = (user) => {
+            if (!user) return;
+            snapshotUnsubscribe = db.collection(collectionPath)
+              .onSnapshot(snap => {
+                  allItems = [];
+                  snap.forEach(doc => allItems.push({id: doc.id, ...doc.data()}));
+                  allItems.sort((a,b) => b.timestamp - a.timestamp);
+                  renderGrid();
+                  if(isAdmin) renderManageList();
+                  document.getElementById('loader').classList.add('hidden');
+              }, (err) => {
+                  console.error("Firestore error:", err);
+                  document.getElementById('loader').innerText = "Database path mismatch or permissions issue.";
+              });
+        };
+
+        window.onload = () => {
+            auth.onAuthStateChanged(u => {
+                if (u) {
+                    startSync(u);
+                } else {
+                    auth.signInAnonymously().catch(e => console.error("Auth error:", e));
+                }
+            });
+        };
+    </script>
+</body>
+</html>
